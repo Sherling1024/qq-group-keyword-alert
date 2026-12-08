@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "connection": {
+    "mode": "client",
+    "url": "ws://127.0.0.1:13001",
+    "token": "",
+    "host": "127.0.0.1",
+    "port": 3999,
+    "path": "/onebot",
+    "auto_start": true
+  },
+  "alert": {
+    "sound_enabled": true,
+    "sound_file": "",
+    "sound_repeat": 3,
+    "popup": true,
+    "log_to_file": true
+  },
+  "rules": [
+    {
+      "id": "example0001",
+      "name": "示例：抢票提醒",
+      "enabled": true,
+      "groups": [],
+      "group_mode": "include",
+      "terms": [
+        "开售",
+        "放票",
+        "补货"
+      ],
+      "exclude": [],
+      "match": "any",
+      "regex": false,
+      "case_sensitive": false,
+      "scope": "message",
+      "window_sec": 60,
+      "cooldown_sec": 10,
+      "popup": true
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+# local state / secrets
+config.json
+login.env
+logs/
+backup/
+*.lnk
+sounds/*.wav
+
+# python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
