@@ -6,6 +6,10 @@ backup/
 *.lnk
 sounds/*.wav
 
+# stray MSYS device nodes
+CON
+NUL
+
 # python
 __pycache__/
 *.py[cod]
