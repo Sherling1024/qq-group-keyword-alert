@@ -12,6 +12,7 @@ from typing import Optional
 from . import __version__
 from . import config as cfgmod
 from .notify import AlertLogger, SoundPlayer
+from .push import PushNotifier
 from .onebot import OneBotRunner
 from .rules import Alert, Engine, Message, Rule, new_rule_dict, rules_from_config
 
@@ -58,6 +59,7 @@ class App:
         self.alert_log = AlertLogger(
             cfgmod.LOG_DIR, enabled=bool(self.cfg["alert"]["log_to_file"])
         )
+        self.qq_push = PushNotifier(cfgmod.BASE_DIR, cfgmod.LOG_DIR)
         self.runner: Optional[OneBotRunner] = None
         self.popup_win: Optional[tk.Toplevel] = None
         self.popup_job: Optional[str] = None
@@ -780,6 +782,10 @@ class App:
             self._show_popup(alert)
         self.alert_log.enabled = bool(alert_cfg["log_to_file"])
         self.alert_log.write(alert)
+        try:
+            self.qq_push.send(alert)
+        except Exception:  # noqa: BLE001 - 推送异常不影响本地提醒
+            pass
         self._add_log_row(alert)
         self._update_counter()
 

@@ -15,3 +15,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .venv/
+
+# QQ push target config (contains bot id)
+push.json

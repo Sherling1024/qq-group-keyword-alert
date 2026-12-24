@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "endpoint": "http://127.0.0.1:3080/api/dsh-im/delivery/messages",
+  "botId": "在这里填 DSH 里 QQ 机器人的 Bot ID",
+  "targetId": "在这里填 DSH 里新建的目标 Target ID（例如 self-alert）",
+  "timeout_sec": 5
+}

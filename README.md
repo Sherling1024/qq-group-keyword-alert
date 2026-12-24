@@ -1,10 +1,9 @@
 # QQ 群消息关键词提醒工具
 
+> 位置：`D:\Users\22856\Desktop\DeepSeek-Harness\QQ消息提示工具`（与 NapCat 同级目录）
 
 监听 QQ 群消息，一旦出现你设置的关键词（或几个词的组合）就 **响铃 + 弹窗 + 记日志**，适合抢票、蹲补货、等通知这类需要人盯着群但不想一直看手机的场合。
 
-> 📦 本仓库是可直接运行的源码版：首次运行会自动生成 `config.json`（模板见 `config.example.json`），**不要把 `config.json`、`login.env` 提交上来**（`.gitignore` 已排除）。
->
 > 工作原理：借助第三方协议端 [NapCatQQ](https://github.com/NapNeko/NapCatQQ) 把 QQ 群消息以 OneBot 11 标准推送给本工具，本工具只负责「匹配 + 提醒」，不修改、不发送任何消息。
 
 ---
@@ -18,6 +17,7 @@
 - **正则表达式**：勾选后关键词按正则匹配（如 `\d+元`）。
 - **冷却时间**：同一条规则在同一群里短时间内只响一次，避免刷屏。
 - **提醒方式**：内置提示音（可换自定义 WAV）、屏幕右上角弹窗、按天写入日志文件。
+- **推送到手机 QQ**（可选）：命中后同时通过 DSH-im 机器人给自己发一条 QQ 消息，电脑和手机同步提醒。
 - **两种连接方式**：主动连接 NapCat 的 WebSocket 服务端，或反向接收 NapCat 主动连过来。
 
 ## 二、快速开始
@@ -64,8 +64,6 @@
 
 ## 三、开机自动启动（免扫码）
 
-> ⚠️ 使用前先改 `autostart.ps1` 顶部两行：`$NapCatDir`（你的 NapCat 目录）和 `$QQNumber`（你的 QQ 号）。
-
 `安装自启.bat` 会做两件事：
 
 1. 在当前用户的「启动」文件夹放一个快捷方式 `QQAlert-Autostart.lnk`；
@@ -88,7 +86,7 @@ QQ 的「快速登录」凭证是有时效的：长期未登录、腾讯风控�
 解决办法是给 NapCat 配一个**密码回退**：
 
 1. 双击 **`设置QQ登录.bat`**；
-2. 输入 QQ 号（直接回车使用上次保存的账号）；
+2. 输入 QQ 号（直接回车用 2285649616）；
 3. 输入 QQ 密码（输入时不显示，不会上传，只在本机换算成 MD5）；
 4. 会自动生成 `login.env`；
 5. 之后开机自启时，`autostart.ps1` 会把账号和密码 MD5 作为环境变量传给 NapCat，先试快速登录，**失效了再自动用密码登录**。
@@ -120,7 +118,27 @@ QQ 的「快速登录」凭证是有时效的：长期未登录、腾讯风控�
 - 匹配方式 = 全部命中，组合范围 = 时间窗内组合，时间窗 = 300 秒
 - 关键词：`张三`、`转账`
 
-## 五、常见问题
+
+## 五、推送到 QQ（DSH-im，可选）
+
+电脑端弹窗之外，命中时还可以让 DSH-im 的 QQ 机器人给你自己发一条消息。默认关闭，只需要在项目根目录放一个 `push.json`（可从 `push.example.json` 复制，**含 Bot ID，不要提交到仓库**）：
+
+```json
+{
+  "enabled": true,
+  "endpoint": "http://127.0.0.1:3080/api/dsh-im/delivery/messages",
+  "botId": "QQ 机器人的 Bot ID",
+  "targetId": "在 DSH 里新建的目标 Target ID（如 self-alert）",
+  "timeout_sec": 5
+}
+```
+
+- 前置条件：DSH 正在运行，`@xmanrui/dsh-im` 已安装且 QQ 机器人已连接；在 DSH 的「设置 → IM 机器人 → QQ 机器人」里新建一个投递目标（可先发一条消息让机器人认识你，再在会话里创建目标），把目标 ID 写进 `targetId`。`push.json` 每次推送都会重新读取，改完即生效，不用重启工具。
+- 推送内容与本地命中日志同一格式：`[时间] [规则名] 群名(群号) | 发送者: 内容摘要（≤200 字）| 命中: 关键词`。
+- 推送在后台线程串行发送，失败不会弹窗、也不会影响电脑本地的响铃和弹窗；成功/失败都写 `logs\push-YYYYMMDD.log`（成功 `OK HTTP 200`，失败带 HTTP 状态与错误说明，例如 `unknown-target` 表示目标不存在）。
+- 没配置 `push.json`、`enabled` 为 false 或 `botId`/`targetId` 为空时直接跳过，不产生日志。
+
+## 六、常见问题
 
 > 🧰 连不上、不响、报错？先看 **[故障排查手册.md](故障排查手册.md)**：里面有 3 分钟定位流程、已发生故障的登记表（按编号 C-001…）、误诊清单和「复制即用」的诊断命令。
 
@@ -149,40 +167,39 @@ NapCat 的 WebSocket 服务端设置了 Token，而本工具没填或填错了�
 
 **配置保存在哪**：`config.json`，界面上的修改会自动保存；也可以手动编辑，但建议改完重启本工具。
 
-## 六、目录结构
+## 七、目录结构
 
 ```
 QQ消息提示工具\
-├─ 启动.bat              # 双击启动
-├─ 安装依赖.bat          # 换电脑时先运行一次
-├─ 安装自启.bat          # 注册开机自启（启动文件夹快捷方式）
-├─ 恢复QQ自启.bat        # 撤销对 QQ 自带开机启动的修改
-├─ 设置QQ登录.bat        # 配置密码回退（生成 login.env）
-├─ setup-login.ps1       # 输入密码并计算 MD5（密码不落盘）
-├─ autostart.ps1         # 开机自启逻辑：NapCat 快速登录/密码回退 + 启动工具
-├─ launch.vbs            # 隐藏窗口调用 autostart.ps1
-├─ install-autostart.ps1 # 写启动文件夹快捷方式
-├─ backup\               # （运行后生成）被移除的 QQ 开机启动项备份
-├─ main.py               # 入口
-├─ config.example.json   # 配置模板，首次运行会复制成 config.json
-├─ config.json           # （运行后生成）连接设置 + 规则
-├─ login.env             # （运行后生成）账号 + 密码 MD5，勿外传
-├─ logs\                 # （运行后生成）命中日志、自启日志
-├─ 故障排查手册.md        # 连不上/不响时的定位流程与历史案例
+├─ 启动.bat            # 双击启动
+├─ 安装依赖.bat        # 换电脑时先运行一次
+├─ 安装自启.bat        # 注册开机自启（启动文件夹快捷方式）
+├─ 恢复QQ自启.bat      # 撤销对 QQ 自带开机启动的修改
+├─ 设置QQ登录.bat      # 配置密码回退（生成 login.env）
+├─ setup-login.ps1     # 输入密码并计算 MD5（密码不落盘）
+├─ login.env           # 自动生成：账号 + 密码 MD5（凭据，勿外传）
+├─ autostart.ps1       # 开机自启逻辑：NapCat 快速登录/密码回退 + 启动工具
+├─ launch.vbs          # 隐藏窗口调用 autostart.ps1
+├─ backup\             # 被移除的 QQ 开机启动项备份
+├─ main.py             # 入口
+├─ config.json         # 连接设置 + 规则（自动生成/保存）
+├─ push.json           # QQ 推送配置（可选，含 Bot ID，勿提交）
+├─ push.example.json   # QQ 推送配置模板
+├─ logs\               # 命中日志（按天）
 ├─ qq_alert\
-│  ├─ config.py          # 配置读写、校验
-│  ├─ rules.py           # 匹配引擎（关键词/组合/正则/冷却）
-│  ├─ onebot.py          # OneBot 11 接入（正向/反向 WebSocket）
-│  ├─ notify.py          # 响铃与日志
-│  └─ gui.py             # 图形界面
-└─ tests\                 # 自动化测试
+│  ├─ config.py        # 配置读写、校验
+│  ├─ rules.py         # 匹配引擎（关键词/组合/正则/冷却）
+│  ├─ onebot.py        # OneBot 11 接入（正向/反向 WebSocket）
+│  ├─ notify.py        # 响铃与日志
+│  ├─ push.py          # 命中后经 DSH-im 推送到 QQ
+│  └─ gui.py           # 图形界面
+└─ tests\              # 自动化测试
 ```
 
-## 七、开发者：运行测试
+## 八、开发者：运行测试
 
 ```bat
-cd tests
-py -3 -m unittest test_rules test_onebot test_gui -v
+py -3 -m unittest discover -s tests -v
 ```
 
-覆盖匹配引擎（组合、时间窗、冷却、正则、群过滤）以及真实 WebSocket 的收发与自动重连。
+覆盖匹配引擎（组合、时间窗、冷却、正则、群过滤）、真实 WebSocket 的收发与自动重连，以及 QQ 推送（本地模拟投递接口，不依赖真实 DSH）。
