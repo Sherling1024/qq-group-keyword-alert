@@ -1,3 +1,7 @@
+> **本仓库提供两个分支，可按上手门槛与时间自行选择：**
+> - **`lite`（当前分支）**：纯本地提醒版（响铃 + 弹窗 + 日志），不依赖 DSH，只需 NapCat + Python，照下面步骤即可快速跑起来，适合想最快用上、或不需要手机同步的人。
+> - **`main`** <https://github.com/Sherling1024/qq-group-keyword-alert/tree/main>：本地提醒 + DSH-im 机器人推送，规则命中时会同步发一条 QQ 消息到手机；除 NapCat 外还需本机装有 DSH 与 dsh-im 并在 DSH 里配置投递目标，步骤稍多，适合已在使用 DSH、希望电脑手机同步收到提醒的人。
+
 # QQ 群消息关键词提醒工具
 
 
