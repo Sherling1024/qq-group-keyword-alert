@@ -10,6 +10,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .private import parse_bot_list
+
 # 项目根目录（main.py 所在目录）
 BASE_DIR = Path(__file__).resolve().parent.parent
 CONFIG_PATH = BASE_DIR / "config.json"
@@ -37,6 +39,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "sound_repeat": 3,
         "popup": True,
         "log_to_file": True,
+    },
+    "private": {
+        # 私聊消息默认全部提醒（不按关键词过滤），含机器人发来的私聊
+        "enabled": True,
+        # 机器人标记名单：可填发送者昵称（忽略大小写）或 QQ 号
+        "bots": ["DSH", "DSH-classmate"],
     },
     "rules": [],
 }
@@ -107,6 +115,10 @@ def normalize_config(cfg: dict) -> dict:
         alert["sound_repeat"] = max(0, min(20, int(alert.get("sound_repeat") or 3)))
     except (TypeError, ValueError):
         alert["sound_repeat"] = 3
+
+    private = cfg["private"]
+    private["enabled"] = bool(private.get("enabled", True))
+    private["bots"] = parse_bot_list(private.get("bots"))
 
     rules = []
     for raw in cfg.get("rules") or []:

@@ -12,6 +12,12 @@ from typing import Optional
 from . import __version__
 from . import config as cfgmod
 from .notify import AlertLogger, SoundPlayer
+from .private import (
+    PRIVATE_RULE_NAME,
+    EchoSuppressor,
+    is_bot_sender,
+    make_private_alert,
+)
 from .onebot import OneBotRunner
 from .rules import Alert, Engine, Message, Rule, new_rule_dict, rules_from_config
 
@@ -58,6 +64,7 @@ class App:
         self.alert_log = AlertLogger(
             cfgmod.LOG_DIR, enabled=bool(self.cfg["alert"]["log_to_file"])
         )
+        self.echo = EchoSuppressor()
         self.runner: Optional[OneBotRunner] = None
         self.popup_win: Optional[tk.Toplevel] = None
         self.popup_job: Optional[str] = None
@@ -231,6 +238,35 @@ class App:
         right = ttk.LabelFrame(self.paned, text=" 规则编辑 ", padding=10)
         self.paned.add(left, weight=2)
         self.paned.add(right, weight=5)
+
+        # 左侧：私聊设置（默认全部提醒，不按关键词过滤）
+        private_box = ttk.LabelFrame(left, text=" 私聊消息 ", padding=(8, 4))
+        private_box.pack(fill="x", pady=(0, 6))
+        private = self.cfg["private"]
+        self.var_private_on = tk.BooleanVar(value=bool(private.get("enabled", True)))
+        ttk.Checkbutton(
+            private_box,
+            text="私聊全部提醒（含机器人发来的私聊）",
+            variable=self.var_private_on,
+            command=self._save_private_settings,
+        ).pack(anchor="w")
+        bot_row = ttk.Frame(private_box)
+        bot_row.pack(fill="x", pady=(4, 0))
+        ttk.Label(bot_row, text="机器人标记").pack(side="left")
+        self.var_private_bots = tk.StringVar(value=", ".join(private.get("bots", [])))
+        bot_entry = ttk.Entry(bot_row, textvariable=self.var_private_bots)
+        bot_entry.pack(side="left", fill="x", expand=True, padx=(6, 0))
+        bot_entry.bind("<FocusOut>", lambda _e: self._save_private_settings())
+        bot_entry.bind("<Return>", lambda _e: self._save_private_settings())
+        ttk.Button(
+            bot_row, text="模拟私聊", width=9, command=self._simulate_private
+        ).pack(side="left", padx=(6, 0))
+        ttk.Label(
+            private_box,
+            text="机器人可填昵称或 QQ 号，逗号分隔；命中后弹窗、日志和推送会标出「机器人」。",
+            style="Hint.TLabel",
+            wraplength=self._px(320),
+        ).pack(anchor="w", pady=(3, 0))
 
         # 左侧：规则列表
         toolbar = ttk.Frame(left)
@@ -539,6 +575,13 @@ class App:
         self._save_alert_settings()
         self.sound.play(self.cfg["alert"]["sound_file"], 1)
 
+    # ================= 私聊设置 =================
+    def _save_private_settings(self) -> None:
+        private = self.cfg["private"]
+        private["enabled"] = bool(self.var_private_on.get())
+        private["bots"] = cfgmod.parse_bot_list(self.var_private_bots.get())
+        cfgmod.save_config(self.cfg)
+
     # ================= 规则列表 =================
     def _refresh_rules(self, keep: Optional[str] = None) -> None:
         self.rule_tree.delete(*self.rule_tree.get_children())
@@ -763,6 +806,10 @@ class App:
 
     def _handle_message(self, msg: Message) -> None:
         self.message_count += 1
+        if getattr(msg, "chat_type", "group") == "private":
+            self._handle_private(msg)
+            self._update_counter()
+            return
         try:
             alerts = self.engine.check(msg)
         except Exception:  # noqa: BLE001
@@ -770,6 +817,28 @@ class App:
         for alert in alerts:
             self._fire(alert)
         self._update_counter()
+
+    def _handle_private(self, msg: Message) -> None:
+        """私聊默认全部提醒；推送回声只记日志，不弹窗也不再推送。"""
+        private = self.cfg["private"]
+        if not private.get("enabled", True):
+            return
+        if self.echo.is_echo(msg.text):
+            self._write_echo_log(msg)
+            return
+        msg.is_bot = is_bot_sender(msg, private.get("bots"))
+        self._fire(make_private_alert(msg))
+
+    def _write_echo_log(self, msg: Message) -> None:
+        try:
+            cfgmod.LOG_DIR.mkdir(parents=True, exist_ok=True)
+            path = cfgmod.LOG_DIR / f"echo-{time.strftime('%Y%m%d')}.log"
+            stamp = time.strftime("%Y-%m-%d %H:%M:%S")
+            line = f"[{stamp}] 忽略推送回声 {msg.sender_name}({msg.user_id}): {msg.preview(200)}\n"
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write(line)
+        except OSError:
+            pass
 
     def _fire(self, alert: Alert) -> None:
         self.alert_count += 1
@@ -786,7 +855,10 @@ class App:
     def _add_log_row(self, alert: Alert) -> None:
         msg = alert.message
         stamp = time.strftime("%H:%M:%S", time.localtime(alert.ts))
-        group = msg.group_name if msg.group_name != str(msg.group_id) else str(msg.group_id)
+        if getattr(msg, "chat_type", "group") == "private":
+            group = "🤖 机器人私聊" if getattr(msg, "is_bot", False) else "私聊"
+        else:
+            group = msg.group_name if msg.group_name != str(msg.group_id) else str(msg.group_id)
         row = (
             stamp,
             group,
@@ -817,9 +889,16 @@ class App:
         self._close_popup()
         msg = alert.message
         bg = "#fff6e8"
+        is_private = getattr(msg, "chat_type", "group") == "private"
+        is_bot = is_private and getattr(msg, "is_bot", False)
         win = tk.Toplevel(self.root)
         self.popup_win = win
-        win.title("关键词提醒")
+        if is_bot:
+            win.title("机器人私聊提醒")
+        elif is_private:
+            win.title("私聊提醒")
+        else:
+            win.title("关键词提醒")
         win.configure(bg=bg)
         win.resizable(False, False)
         win.attributes("-topmost", True)
@@ -828,16 +907,21 @@ class App:
         body = tk.Frame(win, bg=bg, padx=self._px(16), pady=self._px(12))
         body.pack(fill="both", expand=True)
 
-        tk.Label(body, text="🔔", font=(UI_FONT[0], 20), bg=bg).grid(
+        tk.Label(body, text="🤖" if is_bot else "🔔", font=(UI_FONT[0], 20), bg=bg).grid(
             row=0, column=0, rowspan=4, sticky="n", padx=(0, self._px(10))
         )
+        title = "🤖 机器人私聊" if is_bot else ("私聊消息" if is_private else f"命中规则：{alert.rule_name}")
         tk.Label(
-            body, text=f"命中规则：{alert.rule_name}", font=UI_FONT_BOLD, bg=bg
+            body, text=title, font=UI_FONT_BOLD, bg=bg
         ).grid(row=0, column=1, sticky="w")
-        group = msg.group_name if msg.group_name != str(msg.group_id) else str(msg.group_id)
+        if is_private:
+            line = f"发送者：{msg.sender_name}（{msg.user_id}）"
+        else:
+            group = msg.group_name if msg.group_name != str(msg.group_id) else str(msg.group_id)
+            line = f"群：{group}　发送者：{msg.sender_name}"
         tk.Label(
             body,
-            text=f"群：{group}　发送者：{msg.sender_name}",
+            text=line,
             fg="#6b6b6b",
             bg=bg,
             font=UI_FONT,
@@ -850,8 +934,9 @@ class App:
             justify="left",
             wraplength=self._px(400),
         ).grid(row=2, column=1, sticky="w")
+        note = "机器人消息（私聊默认提醒）" if is_bot else ("私聊消息（默认提醒）" if is_private else f"命中词：{alert.matched_text}")
         tk.Label(
-            body, text=f"命中词：{alert.matched_text}", fg="#6b6b6b", bg=bg, font=UI_FONT
+            body, text=note, fg="#6b6b6b", bg=bg, font=UI_FONT
         ).grid(row=3, column=1, sticky="w", pady=(self._px(6), 0))
 
         buttons = tk.Frame(win, bg=bg)
@@ -916,6 +1001,20 @@ class App:
             raw="",
             message_id="test",
             ts=time.time(),
+        )
+        self._handle_message(msg)
+
+    def _simulate_private(self) -> None:
+        msg = Message(
+            group_id=0,
+            group_name="私聊",
+            user_id=10002,
+            sender_name="测试私聊",
+            text="这是一条模拟私聊消息，用来验证私聊提醒。",
+            raw="",
+            message_id="test-private",
+            ts=time.time(),
+            chat_type="private",
         )
         self._handle_message(msg)
 

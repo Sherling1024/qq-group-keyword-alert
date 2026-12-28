@@ -16,6 +16,13 @@
     "popup": true,
     "log_to_file": true
   },
+  "private": {
+    "enabled": true,
+    "bots": [
+      "DSH",
+      "DSH-classmate"
+    ]
+  },
   "rules": [
     {
       "id": "example0001",
