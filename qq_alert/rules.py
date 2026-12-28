@@ -11,7 +11,7 @@ from typing import Any, Deque, Iterable
 
 @dataclass
 class Message:
-    """一条归一化后的群消息。"""
+    """一条归一化后的消息（群聊或私聊）。"""
 
     group_id: int
     group_name: str
@@ -22,6 +22,12 @@ class Message:
     message_id: Any
     ts: float = field(default_factory=time.time)
     self_id: int = 0
+    chat_type: str = "group"       # group=群聊 / private=私聊
+    is_bot: bool = False           # 私聊发送者是否命中机器人名单
+
+    @property
+    def is_private(self) -> bool:
+        return self.chat_type == "private"
 
     def preview(self, limit: int = 120) -> str:
         text = " ".join(self.text.split())

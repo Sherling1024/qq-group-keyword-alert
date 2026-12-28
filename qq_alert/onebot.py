@@ -1,4 +1,4 @@
-"""OneBot 11 协议接入：连接 NapCat / LLOneBot，接收群消息事件。
+"""OneBot 11 协议接入：连接 NapCat / LLOneBot，接收群聊与私聊消息事件。
 
 支持两种模式：
   client —— 本工具作为 WebSocket 客户端，主动连接协议端（NapCat 的 WS 服务端）
@@ -75,13 +75,13 @@ def _to_int(value, default: int = 0) -> int:
 
 
 def parse_event(data: dict) -> Optional[Message]:
-    """把 OneBot 事件转成 Message；非群消息返回 None。"""
+    """把 OneBot 事件转成 Message；非消息事件返回 None。"""
     if not isinstance(data, dict):
         return None
-    if data.get("post_type") != "message" or data.get("message_type") != "group":
+    if data.get("post_type") != "message":
         return None
-    group_id = _to_int(data.get("group_id"), -1)
-    if group_id < 0:
+    chat_type = data.get("message_type")
+    if chat_type not in ("group", "private"):
         return None
     sender = data.get("sender") or {}
     sender_name = (
@@ -92,6 +92,24 @@ def parse_event(data: dict) -> Optional[Message]:
     text = extract_text(data.get("message"))
     if not text and isinstance(data.get("raw_message"), str):
         text = data["raw_message"]
+    if chat_type == "private":
+        user_id = _to_int(data.get("user_id"), -1)
+        if user_id < 0:
+            return None
+        return Message(
+            group_id=0,
+            group_name="私聊",
+            user_id=user_id,
+            sender_name=sender_name,
+            text=text,
+            raw=str(data.get("raw_message") or text),
+            message_id=data.get("message_id"),
+            self_id=_to_int(data.get("self_id")),
+            chat_type="private",
+        )
+    group_id = _to_int(data.get("group_id"), -1)
+    if group_id < 0:
+        return None
     return Message(
         group_id=group_id,
         group_name=str(data.get("group_name") or "").strip() or str(group_id),

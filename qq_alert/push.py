@@ -83,9 +83,15 @@ def post_delivery(cfg: dict[str, Any], text: str) -> tuple[bool, str]:
 class PushNotifier:
     """后台串行推送器：send() 立即返回，不阻塞界面线程。"""
 
-    def __init__(self, base_dir: Path | str, log_dir: Path | str) -> None:
+    def __init__(
+        self,
+        base_dir: Path | str,
+        log_dir: Path | str,
+        echo=None,
+    ) -> None:
         self.base_dir = Path(base_dir)
         self.log_dir = Path(log_dir)
+        self.echo = echo
         self._queue: "queue.Queue[tuple[Any, dict[str, Any]]]" = queue.Queue()
         self._thread: Optional[threading.Thread] = None
         self._lock = threading.Lock()
@@ -123,6 +129,9 @@ class PushNotifier:
         """执行一次推送并写日志，返回 (是否成功, 说明)。"""
         text = format_push_text(alert)
         ok, detail = post_delivery(cfg, text)
+        if ok and self.echo is not None:
+            # 推送成功后登记文本，随后从机器人私聊回来的同内容消息会被当成回声忽略
+            self.echo.record(text)
         self._write_log(ok, detail, text)
         return ok, detail
 

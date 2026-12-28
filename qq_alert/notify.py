@@ -117,6 +117,12 @@ class SoundPlayer:
 def format_alert_line(alert) -> str:
     msg = alert.message
     stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(alert.ts))
+    if getattr(msg, "chat_type", "group") == "private":
+        tag = "私聊·机器人" if getattr(msg, "is_bot", False) else "私聊"
+        return (
+            f"[{stamp}] [{tag}] {msg.sender_name}({msg.user_id}): "
+            f"{msg.preview(200)}"
+        )
     group = f"{msg.group_name}({msg.group_id})" if msg.group_name != str(msg.group_id) else str(msg.group_id)
     return (
         f"[{stamp}] [{alert.rule_name}] 群 {group} | {msg.sender_name}: "

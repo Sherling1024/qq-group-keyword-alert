@@ -17,6 +17,7 @@ import tkinter as tk
 
 from qq_alert import config as cfgmod
 from qq_alert.gui import App
+from qq_alert.rules import Message
 
 
 class GuiFlowTest(unittest.TestCase):
@@ -110,6 +111,55 @@ class GuiFlowTest(unittest.TestCase):
         self.assertEqual(str(values[4]), "抢票")
         log_files = list(cfgmod.LOG_DIR.glob("alerts-*.log"))
         self.assertTrue(log_files, "命中日志没有落盘")
+
+    def test_private_default_alert_and_echo(self):
+        pushed = []
+        self.app.qq_push.send = lambda alert: pushed.append(alert)
+        self.app._simulate_private()
+        self.root.update()
+        rows = self.app.log_tree.get_children()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(self.app.alert_count, 1)
+        values = self.app.log_tree.item(rows[0])["values"]
+        self.assertEqual(str(values[1]), "私聊")
+        self.assertEqual(len(pushed), 1)
+        self.assertEqual(pushed[0].rule_id, "__private__")
+
+        # 自己推出去的文本从机器人私聊回来时，只记 echo 日志，不再提醒/推送
+        import time
+        from qq_alert.private import EchoSuppressor
+        from qq_alert.rules import Message
+
+        echo = EchoSuppressor(window_sec=60)
+        text = "这一条是刚刚推送出去的很长的提醒文本"
+        echo.record(text)
+        self.app.echo = echo
+        msg = Message(
+            0, "私聊", 999, "DSH", text, text, "echo-1",
+            ts=time.time(), chat_type="private",
+        )
+        self.app._handle_message(msg)
+        self.root.update()
+        self.assertEqual(self.app.alert_count, 1)
+        self.assertEqual(len(pushed), 1)
+        self.assertEqual(len(self.app.log_tree.get_children()), 1)
+        self.assertTrue(list(cfgmod.LOG_DIR.glob("echo-*.log")))
+
+    def test_private_bot_marked(self):
+        pushed = []
+        self.app.qq_push.send = lambda alert: pushed.append(alert)
+        self.app._handle_message(
+            Message(
+                0, "私聊", 123456, "DSH", "机器人发来的私聊", "机器人发来的私聊", 1,
+                chat_type="private",
+            )
+        )
+        self.root.update()
+        rows = self.app.log_tree.get_children()
+        self.assertEqual(len(rows), 1)
+        values = self.app.log_tree.item(rows[0])["values"]
+        self.assertIn("机器人", str(values[1]))
+        self.assertEqual(len(pushed), 1)
 
 
 if __name__ == "__main__":
