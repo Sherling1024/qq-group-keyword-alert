@@ -6,17 +6,40 @@ import copy
 import json
 import os
 import shutil
+import sys
 import time
 from pathlib import Path
 from typing import Any
 
 from .private import parse_bot_list
 
-# 项目根目录（main.py 所在目录）
-BASE_DIR = Path(__file__).resolve().parent.parent
-CONFIG_PATH = BASE_DIR / "config.json"
-LOG_DIR = BASE_DIR / "logs"
-SOUND_DIR = BASE_DIR / "sounds"
+
+def _resolve_base_dir() -> Path:
+    """源码运行时是项目根目录；PyInstaller 冻结后是可执行文件所在目录。"""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent.parent
+
+
+def _resolve_data_dir(base_dir: Path) -> Path:
+    """数据目录：可用环境变量覆盖，其次冻结版放 %APPDATA%\\QQAlert，源码版放项目根目录。"""
+    env = os.environ.get("QQALERT_DATA_DIR", "").strip()
+    if env:
+        return Path(env)
+    if getattr(sys, "frozen", False):
+        appdata = os.environ.get("APPDATA", "").strip()
+        root = Path(appdata) if appdata else Path.home() / "AppData" / "Roaming"
+        return root / "QQAlert"
+    return base_dir
+
+
+# 项目根目录（main.py 所在目录；冻结后为 exe 所在目录）
+BASE_DIR = _resolve_base_dir()
+# 配置、日志、声音等可写数据所在目录
+DATA_DIR = _resolve_data_dir(BASE_DIR)
+CONFIG_PATH = DATA_DIR / "config.json"
+LOG_DIR = DATA_DIR / "logs"
+SOUND_DIR = DATA_DIR / "sounds"
 
 APP_NAME = "QQ 群消息提醒"
 
@@ -45,6 +68,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "enabled": True,
         # 机器人标记名单：可填发送者昵称（忽略大小写）或 QQ 号
         "bots": ["DSH", "DSH-classmate"],
+    },
+    "onboarding": {
+        # 首次启动上手向导是否走完/被跳过；完成后不再自动弹出
+        "done": False,
     },
     "rules": [],
 }
@@ -119,6 +146,9 @@ def normalize_config(cfg: dict) -> dict:
     private = cfg["private"]
     private["enabled"] = bool(private.get("enabled", True))
     private["bots"] = parse_bot_list(private.get("bots"))
+
+    onboarding = cfg["onboarding"]
+    onboarding["done"] = bool(onboarding.get("done", False))
 
     rules = []
     for raw in cfg.get("rules") or []:
@@ -196,5 +226,6 @@ def save_config(cfg: dict, path: Path | str | None = None) -> None:
 
 
 def ensure_dirs() -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     SOUND_DIR.mkdir(parents=True, exist_ok=True)

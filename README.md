@@ -1,8 +1,6 @@
 > **本仓库提供两个分支，可按上手门槛与时间自行选择：**
-> **本仓库提供两个分支，可按上手门槛与时间自行选择：**
-> - **`main`（当前分支）**：本地提醒 + DSH-im 机器人推送，规则命中和私聊默认提醒时都会同步发一条 QQ 消息到手机；除 NapCat 外还需本机装有 DSH 与 dsh-im 并在 DSH 里配置投递目标，步骤稍多，适合已在使用 DSH、希望电脑手机同步收到提醒的人（配置方法见下方「六、推送到 QQ」）。
+> - **`main`（当前分支）**：本地提醒 + DSH-im 机器人推送，规则命中（及私聊默认提醒）时会同步发一条 QQ 消息到手机；除 NapCat 外还需本机装有 DSH 与 dsh-im 并在 DSH 里配置投递目标，步骤稍多，适合已在使用 DSH、希望电脑手机同步收到提醒的人（配置方法见下方「六、推送到 QQ」）。
 > - **`lite`** <https://github.com/Sherling1024/qq-group-keyword-alert/tree/lite>：纯本地提醒版（响铃 + 弹窗 + 日志），不依赖 DSH，只需 NapCat + Python，照下面步骤即可快速跑起来，适合想最快用上、或不需要手机同步的人。
-
 # QQ 群消息关键词提醒工具
 
 > 位置：`D:\Users\22856\Desktop\DeepSeek-Harness\QQ消息提示工具`（与 NapCat 同级目录）
@@ -10,6 +8,8 @@
 监听 QQ 群消息，一旦出现你设置的关键词（或几个词的组合）就 **响铃 + 弹窗 + 记日志**，适合抢票、蹲补货、等通知这类需要人盯着群但不想一直看手机的场合。
 
 > 工作原理：借助第三方协议端 [NapCatQQ](https://github.com/NapNeko/NapCatQQ) 把 QQ 群/私聊消息以 OneBot 11 标准推送给本工具，本工具只负责「匹配 + 提醒」，不修改群消息；可选通过 DSH-im 机器人给自己发提醒。
+
+> **不想装 Python？** 到 [Releases](https://github.com/Sherling1024/qq-group-keyword-alert/releases) 下载 `QQ消息提醒-main-Setup-1.2.0.exe`（含 QQ 推送）或 `QQ消息提醒-lite-Setup-1.2.0.exe`（纯本地），一路下一步即可；首次启动会弹出**上手向导**，不需要再运行下面「第 1 步」和「第 4 步」里的 bat 脚本。安装版仍需要你自备并登录 NapCat（第 2–3 步）。
 
 ---
 
@@ -28,7 +28,14 @@
 
 ## 二、快速开始
 
-### 第 1 步：确认依赖
+### 安装版（免 Python，推荐）
+
+1. 从 Releases 下载对应分支的 `Setup-*.exe` 并运行（安装到当前用户目录，不需要管理员权限；安装向导里可勾选「开机自启动」和「创建桌面快捷方式」）。
+2. 首次启动会弹出**上手向导**：按提示打开 NapCat、在 WebUI 里新建 WebSocket 服务器（`127.0.0.1:13001`）、回填地址并测试连通、建立第一条规则；main 版向导最后一步可打开「QQ 推送设置」。
+3. 之后所有设置（`config.json`、`push.json`、`logs`）都保存在 `%APPDATA%\QQAlert`，卸载不会自动删除规则和日志；想彻底清空时手动删该目录即可。
+4. 主界面工具栏的 **上手向导** 可随时重新打开。
+
+### 第 1 步：确认依赖（源码运行方式）
 
 本机已安装好 Python 3.12 和 `websockets`，可直接跳到第 2 步。
 若换到其他电脑，双击 **`安装依赖.bat`** 即可。
@@ -136,7 +143,10 @@ QQ 的「快速登录」凭证是有时效的：长期未登录、腾讯风控�
 
 ## 六、推送到 QQ（DSH-im，可选）
 
-电脑端弹窗之外，命中时还可以让 DSH-im 的 QQ 机器人给你自己发一条消息。默认关闭，只需要在项目根目录放一个 `push.json`（可从 `push.example.json` 复制，**含 Bot ID，不要提交到仓库**）：
+电脑端弹窗之外，命中时还可以让 DSH-im 的 QQ 机器人给你自己发一条消息。默认关闭。
+
+- **推荐：** 在主界面工具栏点 **QQ 推送设置…**，勾选启用，填入投递地址、`botId`、`targetId` 后保存（可点「发送测试消息」验证）；保存位置与 `config.json` 同目录（源码版=项目根，安装版=`%APPDATA%\QQAlert`），改完即生效。
+- 也可以手动编辑同目录的 `push.json`（可从 `push.example.json` 复制，**含 Bot ID，不要提交到仓库**）：
 
 ```json
 {
@@ -201,21 +211,39 @@ QQ消息提示工具\
 ├─ push.json           # QQ 推送配置（可选，含 Bot ID，勿提交）
 ├─ push.example.json   # QQ 推送配置模板
 ├─ logs\               # 命中日志（按天）；echo-*.log 记录被忽略的推送回声
+├─ packaging\          # 打包脚本（图标、PyInstaller + Inno Setup）
+│  ├─ build.ps1        # 打包入口：-Branch main|lite
+│  ├─ installer.iss    # Inno Setup 安装脚本
+│  ├─ make_icon.ps1    # 重新生成 app.ico
+│  └─ app.ico          # 程序/安装包图标
 ├─ qq_alert\
-│  ├─ config.py        # 配置读写、校验
+│  ├─ config.py        # 配置读写、校验、数据目录解析
 │  ├─ rules.py         # 匹配引擎（关键词/组合/正则/冷却）
 │  ├─ private.py       # 私聊默认提醒、机器人标记、推送回声抑制
 │  ├─ onebot.py        # OneBot 11 接入（正向/反向 WebSocket）
 │  ├─ notify.py        # 响铃与日志
 │  ├─ push.py          # 命中后经 DSH-im 推送到 QQ
+│  ├─ push_settings.py # QQ 推送设置对话框（main）
+│  ├─ wizard.py        # 首次启动上手向导
 │  └─ gui.py           # 图形界面
 └─ tests\              # 自动化测试
 ```
 
-## 九、开发者：运行测试
+> 安装版没有源码目录：程序在 `%LOCALAPPDATA%\Programs\QQAlert-<分支>`，规则/日志/`push.json` 在 `%APPDATA%\QQAlert`。
+
+## 九、开发者：运行测试与打包
 
 ```bat
 py -3 -m unittest discover -s tests -v
 ```
 
-覆盖匹配引擎（组合、时间窗、冷却、正则、群过滤）、私聊事件解析与默认提醒、机器人标记、推送回声抑制、真实 WebSocket 的收发与自动重连，以及 QQ 推送（本地模拟投递接口，不依赖真实 DSH）。
+覆盖匹配引擎（组合、时间窗、冷却、正则、群过滤）、私聊事件解析与默认提醒、机器人标记、推送回声抑制、真实 WebSocket 的收发与自动重连、QQ 推送（本地模拟投递接口，不依赖真实 DSH），以及数据目录解析、上手向导、推送设置对话框。
+
+打包（需要 `py -3 -m pip install pyinstaller` 和 Inno Setup 6）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Branch main
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Branch lite
+```
+
+产物为 `dist\installer\QQ消息提醒-<分支>-Setup-<版本>.exe`（版本号取 `qq_alert\__init__.py`）。

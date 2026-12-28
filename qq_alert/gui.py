@@ -18,7 +18,12 @@ from .private import (
     is_bot_sender,
     make_private_alert,
 )
-from .push import PushNotifier
+try:
+    from .push import PushNotifier
+    HAS_PUSH = True
+except ImportError:  # lite 版不含推送模块
+    PushNotifier = None  # type: ignore[assignment]
+    HAS_PUSH = False
 from .onebot import OneBotRunner
 from .rules import Alert, Engine, Message, Rule, new_rule_dict, rules_from_config
 
@@ -66,10 +71,17 @@ class App:
             cfgmod.LOG_DIR, enabled=bool(self.cfg["alert"]["log_to_file"])
         )
         self.echo = EchoSuppressor()
-        self.qq_push = PushNotifier(cfgmod.BASE_DIR, cfgmod.LOG_DIR, echo=self.echo)
+        # push.json 与 config.json 同目录（源码版=项目根，安装版=%APPDATA%\QQAlert）
+        self.qq_push = (
+            PushNotifier(cfgmod.CONFIG_PATH.parent, cfgmod.LOG_DIR, echo=self.echo)
+            if HAS_PUSH
+            else None
+        )
         self.runner: Optional[OneBotRunner] = None
         self.popup_win: Optional[tk.Toplevel] = None
         self.popup_job: Optional[str] = None
+        self.wizard_win: Optional[tk.Toplevel] = None
+        self.push_win: Optional[tk.Toplevel] = None
         self.message_count = 0
         self.alert_count = 0
         self._closing = False
@@ -90,6 +102,8 @@ class App:
         self.root.after(self.POLL_MS, self._poll)
         if self.cfg["connection"].get("auto_start", True):
             self.root.after(600, self._start_listening)
+        if not self.cfg.get("onboarding", {}).get("done", False):
+            self.root.after(350, self._open_wizard)
 
     # ================= 界面搭建 =================
     def _px(self, value: float) -> int:
@@ -430,6 +444,13 @@ class App:
             side="left", padx=6
         )
         ttk.Button(toolbar, text="模拟一条消息", width=12, command=self._simulate).pack(side="left")
+        ttk.Button(toolbar, text="上手向导", width=9, command=self._open_wizard).pack(
+            side="left", padx=(6, 0)
+        )
+        if HAS_PUSH:
+            ttk.Button(toolbar, text="QQ 推送设置…", width=13, command=self._open_push_settings).pack(
+                side="left", padx=(6, 0)
+            )
         ttk.Label(
             toolbar, text="模拟按钮会用当前规则的关键词造一条测试消息，用来验证响铃和弹窗。",
             style="Hint.TLabel",
@@ -852,7 +873,8 @@ class App:
         self.alert_log.enabled = bool(alert_cfg["log_to_file"])
         self.alert_log.write(alert)
         try:
-            self.qq_push.send(alert)
+            if self.qq_push is not None:
+                self.qq_push.send(alert)
         except Exception:  # noqa: BLE001 - 推送异常不影响本地提醒
             pass
         self._add_log_row(alert)
@@ -1023,6 +1045,49 @@ class App:
             chat_type="private",
         )
         self._handle_message(msg)
+
+    # ================= 上手向导 / 推送设置 =================
+    def _open_wizard(self) -> None:
+        """打开首次上手向导；已打开则提到最前。"""
+        if self.wizard_win is not None and self.wizard_win.winfo_exists():
+            self.wizard_win.lift()
+            return
+        from .wizard import Wizard
+
+        def apply_conn(url: str, token: str) -> None:
+            # 向导里配的是连 NapCat 的 WebSocket 服务器，所以固定为主动连接模式
+            self.var_conn_mode.set(CONN_LABELS["client"])
+            self.var_url.set(url)
+            self.var_token.set(token)
+            self._read_conn_fields()
+            self._render_conn_fields()
+            cfgmod.save_config(self.cfg)
+
+        def save_cb() -> None:
+            cfgmod.save_config(self.cfg)
+
+        def open_push() -> None:
+            self._open_push_settings()
+
+        self.wizard_win = Wizard(
+            self.root,
+            self.cfg,
+            save_cb=save_cb,
+            has_push=HAS_PUSH,
+            apply_conn_cb=apply_conn,
+            simulate_cb=self._simulate,
+            open_push_cb=open_push,
+        )
+
+    def _open_push_settings(self) -> None:
+        if not HAS_PUSH:
+            return
+        if self.push_win is not None and self.push_win.winfo_exists():
+            self.push_win.lift()
+            return
+        from .push_settings import open_push_settings
+
+        self.push_win = open_push_settings(self.root, cfgmod.CONFIG_PATH.parent)
 
     # ================= 收尾 =================
     def _on_close(self) -> None:

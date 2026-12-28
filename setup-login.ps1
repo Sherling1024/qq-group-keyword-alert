@@ -12,13 +12,9 @@ Write-Host '===== QQ 自动登录设置 =====' -ForegroundColor Cyan
 Write-Host '说明：当 QQ 的快速登录凭证过期时，NapCat 会用这里的账号+密码自动登录。'
 Write-Host ''
 
-$defaultAccount = ''
-if ([string]::IsNullOrWhiteSpace($defaultAccount)) {
-    $account = Read-Host "QQ 号"
-} else {
-    $account = Read-Host ("QQ 号（直接回车使用 {0}）" -f $defaultAccount)
-    if ([string]::IsNullOrWhiteSpace($account)) { $account = $defaultAccount }
-}
+$defaultAccount = '2285649616'
+$account = Read-Host ("QQ 号（直接回车使用 {0}）" -f $defaultAccount)
+if ([string]::IsNullOrWhiteSpace($account)) { $account = $defaultAccount }
 $account = $account.Trim()
 if ($account -notmatch '^\d{5,12}$') {
     Write-Host 'QQ 号格式不对，已取消。' -ForegroundColor Red
