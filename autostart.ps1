@@ -1,11 +1,11 @@
 # Auto-start NapCat (with quick login) and the QQ keyword alert tool.
-# Run by the Startup-folder shortcut (install-autostart.ps1). ASCII-only:
+# Run by Task Scheduler at user logon. Keep this file ASCII-only:
 # Windows PowerShell 5.1 reads BOM-less UTF-8 as ANSI and would garble Chinese.
 
 $ErrorActionPreference = 'SilentlyContinue'
 $ToolDir = $PSScriptRoot
-$NapCatDir = 'C:\path\to\NapCat.Shell_2'   # EDIT ME: your NapCat folder
-$QQNumber = '123456789'                # EDIT ME: your QQ number
+$NapCatDir = 'D:\Users\22856\Desktop\DeepSeek-Harness\QQ_NapCat.Shell_2\NapCat.Shell_2'
+$QQNumber = '2285649616'
 $LogDir = Join-Path $ToolDir 'logs'
 $LogFile = Join-Path $LogDir 'autostart.log'
 

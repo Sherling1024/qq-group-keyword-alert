@@ -65,9 +65,11 @@ class App:
             cfgmod.LOG_DIR, enabled=bool(self.cfg["alert"]["log_to_file"])
         )
         self.echo = EchoSuppressor()
+        self.qq_push = None  # lite 版不含 QQ 推送
         self.runner: Optional[OneBotRunner] = None
         self.popup_win: Optional[tk.Toplevel] = None
         self.popup_job: Optional[str] = None
+        self.wizard_win: Optional[tk.Toplevel] = None
         self.message_count = 0
         self.alert_count = 0
         self._closing = False
@@ -88,6 +90,8 @@ class App:
         self.root.after(self.POLL_MS, self._poll)
         if self.cfg["connection"].get("auto_start", True):
             self.root.after(600, self._start_listening)
+        if not self.cfg.get("onboarding", {}).get("done", False):
+            self.root.after(350, self._open_wizard)
 
     # ================= 界面搭建 =================
     def _px(self, value: float) -> int:
@@ -428,6 +432,9 @@ class App:
             side="left", padx=6
         )
         ttk.Button(toolbar, text="模拟一条消息", width=12, command=self._simulate).pack(side="left")
+        ttk.Button(toolbar, text="上手向导", width=9, command=self._open_wizard).pack(
+            side="left", padx=(6, 0)
+        )
         ttk.Label(
             toolbar, text="模拟按钮会用当前规则的关键词造一条测试消息，用来验证响铃和弹窗。",
             style="Hint.TLabel",
@@ -1017,6 +1024,35 @@ class App:
             chat_type="private",
         )
         self._handle_message(msg)
+
+    # ================= 上手向导 =================
+    def _open_wizard(self) -> None:
+        """打开首次上手向导；已打开则提到最前。"""
+        if self.wizard_win is not None and self.wizard_win.winfo_exists():
+            self.wizard_win.lift()
+            return
+        from .wizard import Wizard
+
+        def apply_conn(url: str, token: str) -> None:
+            # 向导里配的是连 NapCat 的 WebSocket 服务器，所以固定为主动连接模式
+            self.var_conn_mode.set(CONN_LABELS["client"])
+            self.var_url.set(url)
+            self.var_token.set(token)
+            self._read_conn_fields()
+            self._render_conn_fields()
+            cfgmod.save_config(self.cfg)
+
+        def save_cb() -> None:
+            cfgmod.save_config(self.cfg)
+
+        self.wizard_win = Wizard(
+            self.root,
+            self.cfg,
+            save_cb=save_cb,
+            has_push=False,
+            apply_conn_cb=apply_conn,
+            simulate_cb=self._simulate,
+        )
 
     # ================= 收尾 =================
     def _on_close(self) -> None:

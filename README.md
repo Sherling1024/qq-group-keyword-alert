@@ -1,15 +1,13 @@
-> **本仓库提供两个分支，可按上手门槛与时间自行选择：**
-> - **`lite`（当前分支）**：纯本地提醒版（响铃 + 弹窗 + 日志），不依赖 DSH，只需 NapCat + Python，照下面步骤即可快速跑起来，适合想最快用上、或不需要手机同步的人。
-> - **`main`** <https://github.com/Sherling1024/qq-group-keyword-alert/tree/main>：本地提醒 + DSH-im 机器人推送，规则命中时会同步发一条 QQ 消息到手机；除 NapCat 外还需本机装有 DSH 与 dsh-im 并在 DSH 里配置投递目标，步骤稍多，适合已在使用 DSH、希望电脑手机同步收到提醒的人。
-
+> **当前分支：`lite`（纯本地提醒版）**：响铃 + 弹窗 + 日志，不依赖 DSH，只需 NapCat + Python，照下面步骤即可快速跑起来。需要电脑手机同步（经 DSH-im 机器人推送到 QQ）请用 `main` 分支，见 <https://github.com/Sherling1024/qq-group-keyword-alert/tree/main>。
 # QQ 群消息关键词提醒工具
 
+> 位置：`D:\Users\22856\Desktop\DeepSeek-Harness\QQ消息提示工具`（与 NapCat 同级目录）
 
 监听 QQ 群消息，一旦出现你设置的关键词（或几个词的组合）就 **响铃 + 弹窗 + 记日志**，适合抢票、蹲补货、等通知这类需要人盯着群但不想一直看手机的场合。
 
-> 📦 本仓库是可直接运行的源码版：首次运行会自动生成 `config.json`（模板见 `config.example.json`），**不要把 `config.json`、`login.env` 提交上来**（`.gitignore` 已排除）。
->
-> 工作原理：借助第三方协议端 [NapCatQQ](https://github.com/NapNeko/NapCatQQ) 把 QQ 群/私聊消息以 OneBot 11 标准推送给本工具，本工具只负责「匹配 + 提醒」，不修改、不发送任何消息（私聊的推送回声也只是被忽略并记日志）。
+> 工作原理：借助第三方协议端 [NapCatQQ](https://github.com/NapNeko/NapCatQQ) 把 QQ 群/私聊消息以 OneBot 11 标准推送给本工具，本工具只负责「匹配 + 提醒」，不修改群消息。
+
+> **不想装 Python？** 到 [Releases](https://github.com/Sherling1024/qq-group-keyword-alert/releases) 下载 `QQ消息提醒-lite-Setup-1.2.0.exe`（纯本地），一路下一步即可；首次启动会弹出**上手向导**，不需要再运行下面「第 1 步」和「第 4 步」里的 bat 脚本。安装版仍需要你自备并登录 NapCat（第 2–3 步）。
 
 ---
 
@@ -27,7 +25,14 @@
 
 ## 二、快速开始
 
-### 第 1 步：确认依赖
+### 安装版（免 Python，推荐）
+
+1. 从 Releases 下载对应分支的 `Setup-*.exe` 并运行（安装到当前用户目录，不需要管理员权限；安装向导里可勾选「开机自启动」和「创建桌面快捷方式」）。
+2. 首次启动会弹出**上手向导**：按提示打开 NapCat、在 WebUI 里新建 WebSocket 服务器（`127.0.0.1:13001`）、回填地址并测试连通、建立第一条规则。
+3. 之后所有设置（`config.json`、`logs`）都保存在 `%APPDATA%\QQAlert`，卸载不会自动删除规则和日志；想彻底清空时手动删该目录即可。
+4. 主界面工具栏的 **上手向导** 可随时重新打开。
+
+### 第 1 步：确认依赖（源码运行方式）
 
 本机已安装好 Python 3.12 和 `websockets`，可直接跳到第 2 步。
 若换到其他电脑，双击 **`安装依赖.bat`** 即可。
@@ -69,8 +74,6 @@
 
 ## 三、开机自动启动（免扫码）
 
-> ⚠️ 使用前先改 `autostart.ps1` 顶部两行：`$NapCatDir`（你的 NapCat 目录）和 `$QQNumber`（你的 QQ 号）。
-
 `安装自启.bat` 会做两件事：
 
 1. 在当前用户的「启动」文件夹放一个快捷方式 `QQAlert-Autostart.lnk`；
@@ -93,7 +96,7 @@ QQ 的「快速登录」凭证是有时效的：长期未登录、腾讯风控�
 解决办法是给 NapCat 配一个**密码回退**：
 
 1. 双击 **`设置QQ登录.bat`**；
-2. 输入 QQ 号（直接回车使用上次保存的账号）；
+2. 输入 QQ 号（直接回车用 2285649616）；
 3. 输入 QQ 密码（输入时不显示，不会上传，只在本机换算成 MD5）；
 4. 会自动生成 `login.env`；
 5. 之后开机自启时，`autostart.ps1` 会把账号和密码 MD5 作为环境变量传给 NapCat，先试快速登录，**失效了再自动用密码登录**。
@@ -125,13 +128,13 @@ QQ 的「快速登录」凭证是有时效的：长期未登录、腾讯风控�
 - 匹配方式 = 全部命中，组合范围 = 时间窗内组合，时间窗 = 300 秒
 - 关键词：`张三`、`转账`
 
+
 ## 五、私聊消息（默认全部提醒）
 
 私聊消息不经过关键词规则，默认全部提醒（弹窗标题「私聊提醒」，机器人发来的显示「🤖 机器人私聊」）。
 
 - 开关：左侧「私聊消息」框里的「私聊全部提醒（含机器人发来的私聊）」，修改即保存到 `config.json` 的 `private.enabled`。
 - 机器人标记：`private.bots`，默认 `["DSH", "DSH-classmate"]`，可填发送者昵称（忽略大小写）或 QQ 号，逗号分隔；命中后弹窗和日志都会标出机器人。
-- 回声抑制：若本机同时有推送工具发回同内容的私聊，工具会把它识别为回声，只写入 `logs\echo-YYYYMMDD.log`，不再弹窗，避免自己推给自己循环。
 - 「模拟私聊」按钮：不发网络请求，用一条假私聊验证弹窗/响铃链路。
 
 ## 六、常见问题
@@ -159,7 +162,7 @@ NapCat 的 WebSocket 服务端设置了 Token，而本工具没填或填错了�
 
 **QQ 掉线 / NapCat 重启**：本工具会自动重连，NapCat 恢复后状态会回到「已连接」。
 
-**日志在哪**：`logs\alerts-年月日.log`，每条命中一行；`logs\echo-年月日.log` 记录被忽略的推送回声；界面上的「打开日志目录」可直接跳转。
+**日志在哪**：`logs\alerts-年月日.log`，每条命中一行；界面上的「打开日志目录」可直接跳转。
 
 **配置保存在哪**：`config.json`，界面上的修改会自动保存；也可以手动编辑，但建议改完重启本工具。
 
@@ -167,37 +170,49 @@ NapCat 的 WebSocket 服务端设置了 Token，而本工具没填或填错了�
 
 ```
 QQ消息提示工具\
-├─ 启动.bat              # 双击启动
-├─ 安装依赖.bat          # 换电脑时先运行一次
-├─ 安装自启.bat          # 注册开机自启（启动文件夹快捷方式）
-├─ 恢复QQ自启.bat        # 撤销对 QQ 自带开机启动的修改
-├─ 设置QQ登录.bat        # 配置密码回退（生成 login.env）
-├─ setup-login.ps1       # 输入密码并计算 MD5（密码不落盘）
-├─ autostart.ps1         # 开机自启逻辑：NapCat 快速登录/密码回退 + 启动工具
-├─ launch.vbs            # 隐藏窗口调用 autostart.ps1
-├─ install-autostart.ps1 # 写启动文件夹快捷方式
-├─ backup\               # （运行后生成）被移除的 QQ 开机启动项备份
-├─ main.py               # 入口
-├─ config.example.json   # 配置模板，首次运行会复制成 config.json
-├─ config.json           # （运行后生成）连接设置 + 规则
-├─ login.env             # （运行后生成）账号 + 密码 MD5，勿外传
-├─ logs\                 # （运行后生成）命中日志、回声日志、自启日志
-├─ 故障排查手册.md        # 连不上/不响时的定位流程与历史案例
+├─ 启动.bat            # 双击启动
+├─ 安装依赖.bat        # 换电脑时先运行一次
+├─ 安装自启.bat        # 注册开机自启（启动文件夹快捷方式）
+├─ 恢复QQ自启.bat      # 撤销对 QQ 自带开机启动的修改
+├─ 设置QQ登录.bat      # 配置密码回退（生成 login.env）
+├─ setup-login.ps1     # 输入密码并计算 MD5（密码不落盘）
+├─ login.env           # 自动生成：账号 + 密码 MD5（凭据，勿外传）
+├─ autostart.ps1       # 开机自启逻辑：NapCat 快速登录/密码回退 + 启动工具
+├─ launch.vbs          # 隐藏窗口调用 autostart.ps1
+├─ backup\             # 被移除的 QQ 开机启动项备份
+├─ main.py             # 入口
+├─ config.json         # 连接设置 + 规则 + 私聊设置（自动生成/保存）
+├─ logs\               # 命中日志（按天）
+├─ packaging\          # 打包脚本（图标、PyInstaller + Inno Setup）
+│  ├─ build.ps1        # 打包入口：-Branch lite
+│  ├─ installer.iss    # Inno Setup 安装脚本
+│  ├─ make_icon.ps1    # 重新生成 app.ico
+│  └─ app.ico          # 程序/安装包图标
 ├─ qq_alert\
-│  ├─ config.py          # 配置读写、校验
-│  ├─ rules.py           # 匹配引擎（关键词/组合/正则/冷却）
-│  ├─ private.py         # 私聊默认提醒、机器人标记、推送回声抑制
-│  ├─ onebot.py          # OneBot 11 接入（正向/反向 WebSocket）
-│  ├─ notify.py          # 响铃与日志
-│  └─ gui.py             # 图形界面
-└─ tests\                 # 自动化测试
+│  ├─ config.py        # 配置读写、校验、数据目录解析
+│  ├─ rules.py         # 匹配引擎（关键词/组合/正则/冷却）
+│  ├─ private.py       # 私聊默认提醒、机器人标记
+│  ├─ onebot.py        # OneBot 11 接入（正向/反向 WebSocket）
+│  ├─ notify.py        # 响铃与日志
+│  ├─ wizard.py        # 首次启动上手向导
+│  └─ gui.py           # 图形界面
+└─ tests\              # 自动化测试
 ```
 
-## 八、开发者：运行测试
+> 安装版没有源码目录：程序在 `%LOCALAPPDATA%\Programs\QQAlert-<分支>`，规则/日志在 `%APPDATA%\QQAlert`。
+
+## 八、开发者：运行测试与打包
 
 ```bat
-cd tests
-py -3 -m unittest test_rules test_private test_onebot test_gui -v
+py -3 -m unittest discover -s tests -v
 ```
 
-覆盖匹配引擎（组合、时间窗、冷却、正则、群过滤）、私聊事件解析与默认提醒、机器人标记、推送回声抑制以及真实 WebSocket 的收发与自动重连。
+覆盖匹配引擎（组合、时间窗、冷却、正则、群过滤）、私聊事件解析与默认提醒、机器人标记、真实 WebSocket 的收发与自动重连，以及数据目录解析、上手向导。
+
+打包（需要 `py -3 -m pip install pyinstaller` 和 Inno Setup 6）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Branch lite
+```
+
+产物为 `dist\installer\QQ消息提醒-<分支>-Setup-<版本>.exe`（版本号取 `qq_alert\__init__.py`）。

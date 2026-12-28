@@ -34,6 +34,7 @@ class GuiFlowTest(unittest.TestCase):
         cfgmod.LOG_DIR = Path(self.tmp.name) / "logs"
         cfg = cfgmod.load_config()
         cfg["connection"]["auto_start"] = False  # 测试里不要自动去连真实 NapCat
+        cfg["onboarding"]["done"] = True  # 测试里不弹首次上手向导
         self.app = App(self.root, cfg)
 
     def tearDown(self):
