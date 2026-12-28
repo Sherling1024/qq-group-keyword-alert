@@ -7,7 +7,7 @@
 
 > 工作原理：借助第三方协议端 [NapCatQQ](https://github.com/NapNeko/NapCatQQ) 把 QQ 群/私聊消息以 OneBot 11 标准推送给本工具，本工具只负责「匹配 + 提醒」，不修改群消息。
 
-> **不想装 Python？** 到 [Releases](https://github.com/Sherling1024/qq-group-keyword-alert/releases) 下载 `QQ消息提醒-lite-Setup-1.2.0.exe`（纯本地），一路下一步即可；首次启动会弹出**上手向导**，不需要再运行下面「第 1 步」和「第 4 步」里的 bat 脚本。安装版仍需要你自备并登录 NapCat（第 2–3 步）。
+> **不想装 Python？** 到 [Releases](https://github.com/Sherling1024/qq-group-keyword-alert/releases) 下载 `QQAlert-lite-Setup-1.2.0.exe`（纯本地），一路下一步即可；首次启动会弹出**上手向导**，不需要再运行下面「第 1 步」和「第 4 步」里的 bat 脚本。安装版仍需要你自备并登录 NapCat（第 2–3 步）。
 
 ---
 
